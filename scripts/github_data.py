@@ -7,6 +7,19 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 OWNER = "debuman"
+PUBLISHED_REPOSITORIES = {
+    "cve-2026-99999-scanner",
+    "doomsday",
+    "nohello",
+    "ommp",
+    "php2shell-scanner",
+    "sandpaper",
+    "sqzass",
+    "transtation",
+    "uaf",
+    "udfx",
+    "usfx",
+}
 API = "https://api.github.com"
 MAX_RESPONSE = 8 * 1024 * 1024
 
@@ -50,12 +63,19 @@ def validate_repository(repo):
         raise ValueError(f"Unexpected repository identity for {name}")
 
 
-def repositories():
-    repos = [repo for repo in pages(f"/users/{OWNER}/repos?type=owner&sort=full_name&direction=asc")
-             if not repo["private"] and repo["owner"]["login"].lower() == OWNER.lower()]
-    for repo in repos:
+def select_repositories(candidates):
+    selected = []
+    for repo in candidates:
+        if (repo["name"].lower() not in PUBLISHED_REPOSITORIES
+                or repo["private"] or repo["owner"]["login"].lower() != OWNER.lower()):
+            continue
         validate_repository(repo)
-    return sorted(repos, key=lambda repo: repo["name"].lower())
+        selected.append(repo)
+    return sorted(selected, key=lambda repo: repo["name"].lower())
+
+
+def repositories():
+    return select_repositories(pages(f"/users/{OWNER}/repos?type=owner&sort=full_name&direction=asc"))
 
 
 def pull_requests(repo):

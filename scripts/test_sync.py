@@ -75,8 +75,6 @@ class StateTests(unittest.TestCase):
             with self.subTest(repos=repos):
                 state = sync_state.manifest(repos, {repo["name"]: [] for repo in repos}, NOW)
                 self.assertTrue(sync_state.needs_build(old, state, NOW))
-        with patch.object(github_data, "pages", return_value=[repository(), dict(repository("private"), private=True)]):
-            self.assertEqual(github_data.repositories(), [repository()])
 
     def test_missing_old_or_invalid_manifest_forces_build(self):
         current = sync_state.manifest([], {}, NOW)
@@ -138,6 +136,19 @@ class StateTests(unittest.TestCase):
 
 
 class ApiTests(unittest.TestCase):
+    def test_online_discovery_and_old_offline_cache_use_the_same_selection(self):
+        wanted = repository("Sample")
+        candidates = [repository(".github"), repository("blog"), repository("oni"), wanted,
+                      dict(repository("private"), private=True), dict(repository("foreign"), owner={"login": "other"})]
+        with patch.object(github_data, "PUBLISHED_REPOSITORIES", {"sample", "private", "foreign"}), \
+                patch.object(github_data, "pages", return_value=candidates), \
+                tempfile.TemporaryDirectory() as directory, patch.object(build, "CACHE", Path(directory)):
+            cache = Path(directory) / "repositories.json"
+            cache.write_text(json.dumps(candidates), encoding="utf-8")
+            self.assertEqual(build.repositories(offline=True), [wanted])
+            self.assertEqual(build.repositories(offline=False), [wanted])
+            self.assertEqual(json.loads(cache.read_text(encoding="utf-8")), [wanted])
+
     def test_refs_include_branch_and_tag_changes_and_handle_empty_repositories(self):
         refs = [{"ref": name, "object": {"sha": "a" * 40}} for name in
                 ("refs/tags/v1", "refs/heads/main", "refs/pull/1/merge")]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a local stagit site from debuman's public repositories."""
+"""Generate a local stagit site from debuman's selected public repositories."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -64,15 +64,14 @@ def build_tool():
 def repositories(offline):
     metadata = CACHE / "repositories.json"
     if offline:
-        repos = json.loads(metadata.read_text(encoding="utf-8"))
+        repos = github_data.select_repositories(json.loads(metadata.read_text(encoding="utf-8")))
     else:
         # An authoritative empty list must withdraw all previously public repositories.
         repos = github_data.repositories()
         metadata.write_text(json.dumps(repos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for repo in repos:
-        github_data.validate_repository(repo)
         run("git", "check-ref-format", f"refs/heads/{repo['default_branch']}", stdout=subprocess.DEVNULL)
-    return sorted(repos, key=lambda repo: repo["name"].lower())
+    return repos
 
 
 def sync_repo(repo, offline):
