@@ -19,6 +19,7 @@ PUBLISHED_REPOSITORIES = {
     "uaf",
     "udfx",
     "usfx",
+    "supadopa"
 }
 API = "https://api.github.com"
 MAX_RESPONSE = 8 * 1024 * 1024
